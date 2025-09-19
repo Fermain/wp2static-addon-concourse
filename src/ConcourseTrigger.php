@@ -11,13 +11,6 @@ class ConcourseTrigger {
 		add_action( 'admin_post_wp2static_concourse_trigger', [ $this, 'triggerWebhook' ] );
 	}
 
-	private function verboseLog( string $message ) : void {
-		if ( get_option( 'wp2static_concourse_verbose_logging', false ) ) {
-			if ( class_exists( 'WP2Static\\WsLog' ) ) {
-				call_user_func( [ 'WP2Static\\WsLog', 'l' ], $message );
-			}
-		}
-	}
 
 	public function addOptionsPage() : void {
 		add_submenu_page(
@@ -32,9 +25,11 @@ class ConcourseTrigger {
 
 	public function renderOptionsPage() : void {
 		$options = [
-			'webhookUrl' => get_option( 'wp2static_concourse_webhook_url', '' ),
-			'webhookMethod' => get_option( 'wp2static_concourse_webhook_method', 'POST' ),
-			'verbose' => get_option( 'wp2static_concourse_verbose_logging', false ),
+			'baseUrl' => get_option( 'wp2static_concourse_base_url', '' ),
+			'team' => get_option( 'wp2static_concourse_team', '' ),
+			'pipeline' => get_option( 'wp2static_concourse_pipeline', '' ),
+			'resource' => get_option( 'wp2static_concourse_resource', '' ),
+			'token' => get_option( 'wp2static_concourse_token', '' ),
 		];
 		include WP2STATIC_CONCOURSE_PATH . 'views/options-page.php';
 	}
@@ -45,11 +40,11 @@ class ConcourseTrigger {
 		}
 		check_admin_referer( 'wp2static-concourse-options' );
 
-		update_option( 'wp2static_concourse_webhook_url', esc_url_raw( rtrim( sanitize_text_field( $_POST['webhookUrl'] ?? '' ), '/' ) ) );
-		$method = strtoupper( sanitize_text_field( $_POST['webhookMethod'] ?? 'POST' ) );
-		if ( ! in_array( $method, [ 'POST', 'GET' ], true ) ) { $method = 'POST'; }
-		update_option( 'wp2static_concourse_webhook_method', $method );
-		update_option( 'wp2static_concourse_verbose_logging', isset( $_POST['verbose'] ) ? true : false );
+		update_option( 'wp2static_concourse_base_url', esc_url_raw( rtrim( sanitize_text_field( $_POST['baseUrl'] ?? '' ), '/' ) ) );
+		update_option( 'wp2static_concourse_team', sanitize_text_field( $_POST['team'] ?? '' ) );
+		update_option( 'wp2static_concourse_pipeline', sanitize_text_field( $_POST['pipeline'] ?? '' ) );
+		update_option( 'wp2static_concourse_resource', sanitize_text_field( $_POST['resource'] ?? '' ) );
+		update_option( 'wp2static_concourse_token', sanitize_text_field( $_POST['token'] ?? '' ) );
 
 		wp_redirect( add_query_arg( [ 'page' => 'wp2static-concourse', 'settings-updated' => 'true' ], admin_url( 'admin.php' ) ) );
 		exit;
@@ -61,33 +56,33 @@ class ConcourseTrigger {
 		}
 		check_admin_referer( 'wp2static-concourse-trigger' );
 
-		$url = get_option( 'wp2static_concourse_webhook_url', '' );
-		$method = get_option( 'wp2static_concourse_webhook_method', 'POST' );
-		if ( ! is_string( $url ) || $url === '' ) {
-			wp_redirect( add_query_arg( [ 'page' => 'wp2static-concourse', 'trigger' => 'error', 'message' => urlencode( 'Webhook URL not configured' ) ], admin_url( 'admin.php' ) ) );
+		$base = get_option( 'wp2static_concourse_base_url', '' );
+		$team = get_option( 'wp2static_concourse_team', '' );
+		$pipeline = get_option( 'wp2static_concourse_pipeline', '' );
+		$resource = get_option( 'wp2static_concourse_resource', '' );
+		$token = get_option( 'wp2static_concourse_token', '' );
+
+		if ( ! is_string( $base ) || $base === '' || ! is_string( $team ) || $team === '' || ! is_string( $pipeline ) || $pipeline === '' || ! is_string( $resource ) || $resource === '' || ! is_string( $token ) || $token === '' ) {
+			wp_redirect( add_query_arg( [ 'page' => 'wp2static-concourse', 'trigger' => 'error', 'message' => urlencode( 'Missing Concourse settings' ) ], admin_url( 'admin.php' ) ) );
 			exit;
 		}
 
 		$headers = [];
 		$body = null;
 
+		// Build URL
+		$base = rtrim( $base, '/' );
+		$path = '/api/v1/teams/' . rawurlencode( $team ) . '/pipelines/' . rawurlencode( $pipeline ) . '/resources/' . rawurlencode( $resource ) . '/check/webhook';
+		$url = $base . $path . '?webhook_token=' . rawurlencode( $token );
+
 		// Append optional pipeline var from manual form
-		$ticket = isset( $_POST['ticketName'] ) ? sanitize_text_field( wp_unslash( $_POST['ticketName'] ) ) : '';
-		if ( is_string( $ticket ) && $ticket !== '' ) {
-			$glue = ( strpos( $url, '?' ) === false ) ? '?' : '&';
-			// Concourse expects quoted value; URL-encode quotes
-			$quoted = '"' . rawurlencode( $ticket ) . '"';
-			// Build as vars.ticket="value" with proper encoding; keep key as-is
-			$url .= $glue . 'vars.ticket=' . $quoted;
+		$reason = isset( $_POST['reason'] ) ? sanitize_text_field( wp_unslash( $_POST['reason'] ) ) : '';
+		if ( is_string( $reason ) && $reason !== '' ) {
+			$url .= '&vars.reason="' . rawurlencode( $reason ) . '"';
 		}
 
 		$args = [ 'timeout' => 30, 'headers' => $headers ];
-		if ( strtoupper( strval( $method ) ) === 'POST' ) {
-			$args['body'] = $body;
-			$response = wp_remote_post( $url, $args );
-		} else {
-			$response = wp_remote_get( $url, $args );
-		}
+		$response = wp_remote_post( $url, $args );
 
 		if ( is_wp_error( $response ) ) {
 			$msg = 'Trigger failed: ' . $response->get_error_message();

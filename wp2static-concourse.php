@@ -42,11 +42,20 @@ add_action( 'plugins_loaded', function() {
 }, 20 );
 
 register_activation_hook( __FILE__, function() {
-	add_option( 'wp2static_concourse_webhook_url', '' );
-	add_option( 'wp2static_concourse_webhook_method', 'POST' );
-	add_option( 'wp2static_concourse_verbose_logging', false );
+	add_option( 'wp2static_concourse_base_url', '' );
+	add_option( 'wp2static_concourse_team', '' );
+	add_option( 'wp2static_concourse_pipeline', '' );
+	add_option( 'wp2static_concourse_resource', '' );
+	add_option( 'wp2static_concourse_token', '' );
 } );
 
 register_deactivation_hook( __FILE__, function() {
 	// keep options
 } );
+
+// WP-CLI command
+if ( defined( 'WP_CLI' ) && class_exists( 'WP_CLI' ) ) {
+    if ( class_exists( 'WP2StaticConcourse\\ConcourseCLI' ) ) {
+        call_user_func( [ 'WP_CLI', 'add_command' ], 'wp2static-concourse', 'WP2StaticConcourse\\ConcourseCLI' );
+    }
+}
