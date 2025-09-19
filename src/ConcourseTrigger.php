@@ -75,11 +75,6 @@ class ConcourseTrigger {
 		$path = '/api/v1/teams/' . rawurlencode( $team ) . '/pipelines/' . rawurlencode( $pipeline ) . '/resources/' . rawurlencode( $resource ) . '/check/webhook';
 		$url = $base . $path . '?webhook_token=' . rawurlencode( $token );
 
-		// Append optional pipeline var from manual form
-		$reason = isset( $_POST['reason'] ) ? sanitize_text_field( wp_unslash( $_POST['reason'] ) ) : '';
-		if ( is_string( $reason ) && $reason !== '' ) {
-			$url .= '&vars.reason="' . rawurlencode( $reason ) . '"';
-		}
 
 		$args = [ 'timeout' => 30, 'headers' => $headers ];
 		$response = wp_remote_post( $url, $args );

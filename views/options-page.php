@@ -57,8 +57,6 @@ if ( isset( $_GET['trigger'] ) ) {
 
 	<h2>Manual Trigger</h2>
 	<form method="post" action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" style="display:inline;">
-		<label for="reason" style="margin-right:8px;">Reason</label>
-		<input type="text" name="reason" id="reason" value="" class="regular-text" style="margin-right:12px;" />
 		<input type="hidden" name="action" value="wp2static_concourse_trigger">
 		<?php wp_nonce_field( 'wp2static-concourse-trigger' ); ?>
 		<?php submit_button( 'Trigger Concourse', 'primary', 'trigger', false ); ?>

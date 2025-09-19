@@ -8,12 +8,9 @@ class ConcourseCLI {
 	 *
 	 * ## OPTIONS
 	 *
-	 * [--reason=<reason>]
-	 * : Optional pipeline var reason value to append
-	 *
-	 * ## EXAMPLES
-	 *
-	 *     wp wp2static-concourse trigger --reason="Deploy release X"
+     * ## EXAMPLES
+     *
+     *     wp wp2static-concourse trigger
 	 */
 	public function trigger( $args, $assoc_args ) : void {
 		$base = get_option( 'wp2static_concourse_base_url', '' );
@@ -31,10 +28,7 @@ class ConcourseCLI {
 		$path = '/api/v1/teams/' . rawurlencode( $team ) . '/pipelines/' . rawurlencode( $pipeline ) . '/resources/' . rawurlencode( $resource ) . '/check/webhook';
 		$url = $base . $path . '?webhook_token=' . rawurlencode( $token );
 
-		$reason = isset( $assoc_args['reason'] ) ? sanitize_text_field( $assoc_args['reason'] ) : '';
-		if ( is_string( $reason ) && $reason !== '' ) {
-			$url .= '&vars.reason="' . rawurlencode( $reason ) . '"';
-		}
+        // No additional vars
 
         $response = wp_remote_post( $url, [ 'timeout' => 30 ] );
         if ( is_wp_error( $response ) ) {
